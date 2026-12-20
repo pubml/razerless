@@ -5,7 +5,7 @@ use crate::commands::{self as cmd, led};
 use crate::effects::{Effect, WaveDirection};
 use crate::error::{Error, Result};
 use crate::layout;
-use crate::report::Report;
+use crate::report::{Report, store};
 use crate::transport::{HidTransport, Transport};
 use std::time::Duration;
 
@@ -39,6 +39,10 @@ pub struct ModelInfo {
     pub wait: Duration,
     /// LED id the lighting commands target.
     pub led: u8,
+    /// Storage flag for lighting effects and brightness. The Huntsman Elite
+    /// silently ignores VARSTORE (confirmed with `razerctl keyboard diagnose`)
+    /// and only reacts to NOSTORE, as OpenRGB sends it.
+    pub lighting_storage: u8,
 }
 
 pub const MODELS: &[ModelInfo] = &[
@@ -52,6 +56,7 @@ pub const MODELS: &[ModelInfo] = &[
         usage: 0x02,
         wait: Duration::from_millis(1),
         led: led::BACKLIGHT,
+        lighting_storage: store::NOSTORE,
     },
     ModelInfo {
         model: Model::ViperUltimateWired,
@@ -63,6 +68,7 @@ pub const MODELS: &[ModelInfo] = &[
         usage: 0x02,
         wait: Duration::from_millis(60),
         led: led::LOGO,
+        lighting_storage: store::VARSTORE,
     },
     ModelInfo {
         model: Model::ViperUltimateWireless,
@@ -74,6 +80,7 @@ pub const MODELS: &[ModelInfo] = &[
         usage: 0x02,
         wait: Duration::from_millis(60),
         led: led::LOGO,
+        lighting_storage: store::VARSTORE,
     },
     ModelInfo {
         model: Model::MouseDock,
@@ -85,6 +92,7 @@ pub const MODELS: &[ModelInfo] = &[
         usage: 0x02,
         wait: Duration::from_millis(31),
         led: led::ZERO,
+        lighting_storage: store::VARSTORE,
     },
 ];
 
@@ -386,6 +394,7 @@ impl Device {
                 return self.set_custom_frame(&frame);
             }
         };
+        let report = report.arg(0, self.model.info().lighting_storage);
         match self.send(report.clone()) {
             Err(e) if self.can_fall_back(&e) => {
                 let alt = self.fall_back_led();
@@ -429,10 +438,12 @@ impl Device {
     pub fn set_brightness(&mut self, percent: u8) -> Result<()> {
         let raw = ((percent.min(100) as u16 * 255 + 50) / 100) as u8;
         let id = self.led();
-        match self.send(cmd::ext_set_brightness(id, raw)) {
+        let storage = self.model.info().lighting_storage;
+        match self.send(cmd::ext_set_brightness(id, raw).arg(0, storage)) {
             Err(e) if self.can_fall_back(&e) => {
                 let alt = self.fall_back_led();
-                self.send(cmd::ext_set_brightness(alt, raw)).map(|_| ())
+                self.send(cmd::ext_set_brightness(alt, raw).arg(0, storage))
+                    .map(|_| ())
             }
             r => r.map(|_| ()),
         }
@@ -693,6 +704,22 @@ mod tests {
             })
             .is_ok()
         );
+    }
+
+    #[test]
+    fn keyboard_lighting_uses_nostore() {
+        let (mut d, m) = device(Model::HuntsmanElite);
+        d.set_effect(&Effect::Static {
+            color: Rgb::new(0, 255, 0),
+        })
+        .unwrap();
+        d.set_brightness(50).unwrap();
+        let sent = &m.lock().unwrap().sent;
+        assert_eq!(
+            &sent[0].args()[..3],
+            &[store::NOSTORE, led::BACKLIGHT, 0x01]
+        );
+        assert_eq!(&sent[1].args()[..2], &[store::NOSTORE, led::BACKLIGHT]);
     }
 
     #[test]

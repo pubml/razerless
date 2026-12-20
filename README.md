@@ -86,12 +86,10 @@ razerctl dock brightness 50
 
 Things most likely to need adjusting, in order:
 
-0. **Keyboard effects (fixed in this version, needs confirming).** The first version did not
-   reset the keyboard out of "driver mode", a state Synapse can leave it in, where only
-   per-key frames show and built-in effects do nothing. It now resets it every time it opens
-   the keyboard, as OpenRazer does. If `razerctl keyboard effect static red` still does
-   nothing, send the output of `razerctl -vv keyboard effect static red`.
-
+0. **Keyboard effects.** Solved: the Huntsman Elite ignores lighting commands sent with the
+   "store" flag, so they are sent with the "no store" flag instead (found with
+   `razerctl keyboard diagnose`). If the mouse or dock lighting does nothing either, the same
+   change in `MODELS` (`lighting_storage`) is the first thing to try.
 1. **Interface selection.** If `info` says a device does not answer, run `razerctl -v list`
    and `razerctl -vv info` and send me the output. Each model has a preferred interface in
    `MODELS` (`crates/razer-core/src/device.rs`); the app also tries the others automatically.
