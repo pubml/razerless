@@ -42,7 +42,7 @@ brightness = 40
 [profiles.default.dock]
 lighting = { effect = "static", color = "#ff7a00" }
 brightness = 40
-# charging_color = "#00ff00"   # leave out for the default charging animation
+# charging_color = "#00ff00"   # set through the mouse dongle; not every dongle accepts it
 
 # ------------------------------------------------------------------ games
 

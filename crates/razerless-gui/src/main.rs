@@ -322,7 +322,7 @@ impl App {
                 widgets::colour,
             );
             ui.label(
-                RichText::new("Unticked: the dock shows its default charging animation.").weak(),
+                RichText::new("Set through the mouse dongle. Unticked: left as it is. Some dongles refuse this command.").weak(),
             );
         });
         if changed {

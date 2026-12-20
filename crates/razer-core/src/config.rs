@@ -354,12 +354,19 @@ pub fn apply_profile(
                         run("brightness", dev.set_brightness(b));
                     }
                 }
+                // Only when a colour is set: unticked means "leave it alone", like every
+                // other setting. Not every dongle/dock combination accepts this command.
                 if model == Model::ViperUltimateWireless
-                    && let Some(d) = &profile.dock
+                    && let Some(colour) = profile.dock.as_ref().and_then(|d| d.charging_color)
                 {
                     run(
                         "dock charging colour",
-                        dev.set_charge_colour(d.charging_color),
+                        dev.set_charge_colour(Some(colour)).map_err(|e| match e {
+                            Error::NotSupported => Error::InvalidValue(
+                                "your dongle does not accept this command; untick 'Fixed colour' in the Dock tab".into(),
+                            ),
+                            other => other,
+                        }),
                     );
                 }
             }

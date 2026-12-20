@@ -164,6 +164,15 @@ pub fn enumerate(api: &mut hidapi::HidApi) -> Result<Vec<Candidate>> {
 }
 
 /// Open the first collection of `model` that answers a firmware query.
+/// Open one specific collection, without probing or resetting anything (diagnostics).
+pub fn open_candidate(api: &hidapi::HidApi, c: &Candidate) -> Result<Device> {
+    let dev = api.open_path(&c.path)?;
+    Ok(Device::new(
+        c.model,
+        Box::new(HidTransport::new(dev, c.model.info().wait)),
+    ))
+}
+
 pub fn open(api: &mut hidapi::HidApi, model: Model) -> Result<Device> {
     let candidates: Vec<_> = enumerate(api)?
         .into_iter()
@@ -266,6 +275,11 @@ impl Device {
 
     fn led(&self) -> u8 {
         self.led_override.unwrap_or(self.model.info().led)
+    }
+
+    /// Send any report as-is (diagnostics).
+    pub fn send_raw(&mut self, r: Report) -> Result<Report> {
+        self.send(r)
     }
 
     fn send(&mut self, r: Report) -> Result<Report> {

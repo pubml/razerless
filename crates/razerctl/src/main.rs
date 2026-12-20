@@ -85,6 +85,8 @@ enum KeyboardCmd {
         #[arg(default_value = "white")]
         color: Rgb,
     },
+    /// Interactive test: tries each way of sending a whole-keyboard colour and asks what you see
+    Diagnose,
 }
 
 #[derive(Subcommand)]
@@ -426,6 +428,9 @@ fn fmt_stages(s: &DpiStages) -> String {
 
 fn keyboard(cmd: KeyboardCmd) -> Result<()> {
     let mut api = api()?;
+    if let KeyboardCmd::Diagnose = cmd {
+        return diagnose_keyboard(&mut api);
+    }
     let mut kb = open(&mut api, Model::HuntsmanElite)?;
     match cmd {
         KeyboardCmd::Effect(e) => kb.set_effect(&e.to_effect()?)?,
@@ -452,6 +457,7 @@ fn keyboard(cmd: KeyboardCmd) -> Result<()> {
                 None => println!("r{row}c{col} has no name in the layout table"),
             }
         }
+        KeyboardCmd::Diagnose => unreachable!(),
         KeyboardCmd::Key { name, color } => {
             let mut keys = std::collections::BTreeMap::new();
             keys.insert(name, color);
@@ -461,6 +467,163 @@ fn keyboard(cmd: KeyboardCmd) -> Result<()> {
                 keys,
             })?;
         }
+    }
+    Ok(())
+}
+
+fn ask(prompt: &str) -> String {
+    use std::io::Write;
+    print!("{prompt}");
+    let _ = std::io::stdout().flush();
+    let mut line = String::new();
+    let _ = std::io::stdin().read_line(&mut line);
+    line.trim().to_string()
+}
+
+fn describe(r: razer_core::Result<razer_core::report::Report>) -> String {
+    match r {
+        Ok(resp) => format!("accepted (status {:?})", resp.status()),
+        Err(e) => format!("error: {e}"),
+    }
+}
+
+/// Try every plausible variant of "make the whole keyboard one colour" on every
+/// interface that answers, and record what the user sees.
+fn diagnose_keyboard(api: &mut HidApi) -> Result<()> {
+    use razer_core::commands::{self as cmd, led};
+    use razer_core::report::{store, tid};
+
+    println!("Keyboard lighting diagnosis.");
+    println!(
+        "Quit razerless and the settings window first, so nothing else talks to the keyboard.\n"
+    );
+    let candidates: Vec<_> = device::enumerate(api)?
+        .into_iter()
+        .filter(|c| c.model == Model::HuntsmanElite)
+        .collect();
+    if candidates.is_empty() {
+        bail!("Huntsman Elite not found");
+    }
+
+    let mut log = Vec::new();
+    for c in &candidates {
+        let label = format!(
+            "interface {} usage {:#06x}/{:#06x}",
+            c.interface, c.usage_page, c.usage
+        );
+        let mut d = match device::open_candidate(api, c) {
+            Ok(d) => d,
+            Err(e) => {
+                println!("{label}: cannot open ({e})");
+                continue;
+            }
+        };
+        match d.firmware() {
+            Ok(fw) => println!("{label}: answers, firmware {fw}"),
+            Err(e) => {
+                println!("{label}: does not answer ({e})");
+                continue;
+            }
+        }
+        println!(
+            "  device mode before: {}",
+            d.device_mode()
+                .map(|m| format!("{m:#04x}"))
+                .unwrap_or_else(|e| e.to_string())
+        );
+        println!(
+            "  reset to normal mode: {}",
+            describe(d.send_raw(cmd::set_device_mode(0x00)))
+        );
+        println!(
+            "  device mode after:  {}",
+            d.device_mode()
+                .map(|m| format!("{m:#04x}"))
+                .unwrap_or_else(|e| e.to_string())
+        );
+        println!(
+            "  brightness: {}",
+            d.brightness()
+                .map(|b| format!("{b}%"))
+                .unwrap_or_else(|e| e.to_string())
+        );
+
+        let variants: [(&str, &str, Rgb, u8, u8, u8); 6] = [
+            (
+                "A",
+                "red",
+                Rgb::new(255, 0, 0),
+                store::VARSTORE,
+                led::BACKLIGHT,
+                tid::EXTENDED,
+            ),
+            (
+                "B",
+                "green",
+                Rgb::new(0, 255, 0),
+                store::NOSTORE,
+                led::BACKLIGHT,
+                tid::EXTENDED,
+            ),
+            (
+                "C",
+                "blue",
+                Rgb::new(0, 0, 255),
+                store::VARSTORE,
+                led::ZERO,
+                tid::EXTENDED,
+            ),
+            (
+                "D",
+                "yellow",
+                Rgb::new(255, 255, 0),
+                store::NOSTORE,
+                led::ZERO,
+                tid::EXTENDED,
+            ),
+            (
+                "E",
+                "magenta",
+                Rgb::new(255, 0, 255),
+                store::VARSTORE,
+                led::BACKLIGHT,
+                0x1F,
+            ),
+            (
+                "F",
+                "cyan",
+                Rgb::new(0, 255, 255),
+                store::VARSTORE,
+                led::BACKLIGHT,
+                tid::STANDARD,
+            ),
+        ];
+        for (id, name, colour, storage, led_id, t) in variants {
+            let report = cmd::ext_static(led_id, colour).arg(0, storage).with_tid(t);
+            let result = describe(d.send_raw(report));
+            println!(
+                "\n  [{id}] static {name}: storage {storage:#04x}, LED {led_id:#04x}, transaction {t:#04x} -> {result}"
+            );
+            let seen = ask(&format!(
+                "      Is the whole keyboard {name} now? [y/n, or type what you see] "
+            ));
+            log.push(format!("{label} [{id}] {name}: {result}; seen: {seen}"));
+        }
+        let mut frame =
+            vec![vec![Rgb::new(255, 255, 255); razer_core::layout::COLS]; razer_core::layout::ROWS];
+        frame[0][1] = Rgb::new(255, 0, 0);
+        let result = d
+            .set_custom_frame(&frame)
+            .map(|_| "accepted".to_string())
+            .unwrap_or_else(|e| e.to_string());
+        println!("\n  [G] custom frame, all white with red Esc -> {result}");
+        let seen = ask("      Is it white with a red Esc? [y/n] ");
+        log.push(format!("{label} [G] custom white: {result}; seen: {seen}"));
+    }
+
+    println!("\n----- copy everything below into the chat -----");
+    for l in &log {
+        println!("{l}");
     }
     Ok(())
 }
