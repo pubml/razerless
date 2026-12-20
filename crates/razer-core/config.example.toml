@@ -1,0 +1,74 @@
+# razerless configuration
+#
+# Every setting is optional: anything you leave out is not touched.
+# Colours: "#rrggbb", "r,g,b" or a name (red, green, blue, white, orange...).
+#
+# Lighting effects (`lighting = { effect = "..." }`):
+#   off
+#   static     color = "..."
+#   breathing  colors = []            (random), ["a"] or ["a", "b"]
+#   spectrum
+#   wave       direction = "left_to_right" | "right_to_left"     keyboard only
+#   reactive   color = "...", speed = 1-4                        keyboard and mouse
+#   starlight  colors = [...], speed = 1-3                       keyboard only
+#   custom     base = "...", underglow = "...", keys = { esc = "red", wasd = "#ff8000" }
+#              keyboard only; key names: `razerctl keys`; groups: wasd, arrows,
+#              fkeys, numbers, numpad, media
+#
+# The mouse and dock only offer off, static, breathing, spectrum (and reactive on the mouse).
+
+active_profile = "default"
+
+[app]
+battery_notify_percent = 15   # 0 = no low-battery notification
+poll_seconds = 5              # how often to check for reconnects and battery
+
+# ---------------------------------------------------------------- default
+
+[profiles.default.keyboard]
+lighting = { effect = "static", color = "#ff7a00" }
+brightness = 70
+game_mode = false
+
+[profiles.default.mouse]
+dpi_stages = [400, 800, 1600, 3200, [6400, 6400]]
+active_stage = 2
+polling_rate = 1000
+sleep_after = 300            # seconds, 60-900
+low_battery_warning = 10     # percent, 5-25
+lighting = { effect = "static", color = "#ff7a00" }
+brightness = 40
+
+[profiles.default.dock]
+lighting = { effect = "static", color = "#ff7a00" }
+brightness = 40
+# charging_color = "#00ff00"   # leave out for the default charging animation
+
+# ------------------------------------------------------------------ games
+
+[profiles.games.keyboard]
+game_mode = true
+brightness = 80
+
+[profiles.games.keyboard.lighting]
+effect = "custom"
+base = "#101010"
+underglow = "#000000"
+keys = { wasd = "#ff2000", space = "#ff2000", lshift = "#ffaa00", lctrl = "#ffaa00", r = "#00aaff", e = "#00aaff", q = "#00aaff", f = "#00aaff" }
+
+[profiles.games.mouse]
+dpi_stages = [800, 1600]
+active_stage = 1
+polling_rate = 1000
+
+# ------------------------------------------------------------------ night
+
+[profiles.night.keyboard]
+lighting = { effect = "static", color = "#300800" }
+brightness = 20
+
+[profiles.night.mouse]
+lighting = { effect = "off" }
+
+[profiles.night.dock]
+lighting = { effect = "off" }

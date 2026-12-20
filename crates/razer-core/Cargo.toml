@@ -1,0 +1,13 @@
+[package]
+name = "razer-core"
+description = "Protocol and device layer for Razer Huntsman Elite and Viper Ultimate"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+hidapi.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+log.workspace = true
+toml.workspace = true

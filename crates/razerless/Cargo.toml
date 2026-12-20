@@ -1,0 +1,15 @@
+[package]
+name = "razerless"
+description = "Tray app replacing Razer Synapse for a Huntsman Elite and Viper Ultimate"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+razer-core.workspace = true
+anyhow.workspace = true
+log.workspace = true
+env_logger = { version = "0.11", default-features = false }
+tray-icon = "0.21"
+tao = "0.34"
+notify-rust = "4"
