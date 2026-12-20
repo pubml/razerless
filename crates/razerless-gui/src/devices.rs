@@ -32,22 +32,6 @@ impl DeviceStatus {
     pub fn has(&self, kind: Kind) -> bool {
         self.connected.iter().any(|m| m.kind() == kind)
     }
-    pub fn describe(&self, kind: Kind) -> String {
-        let found: Vec<String> = self
-            .connected
-            .iter()
-            .filter(|m| m.kind() == kind)
-            .map(|m| match self.firmware.get(m) {
-                Some(fw) => format!("{} (firmware {fw})", m.name()),
-                None => m.name().to_string(),
-            })
-            .collect();
-        if found.is_empty() {
-            "Not connected".into()
-        } else {
-            found.join(", ")
-        }
-    }
 }
 
 pub type Shared = Arc<Mutex<DeviceStatus>>;

@@ -10,8 +10,8 @@ Offline replacement for Razer Synapse, for exactly three devices:
 
 No account, no network, no services. Three programs:
 
-- **`razerless-gui`**: settings window. Edit profiles with live preview on the devices,
-  paint per-key colours on a keyboard map, set DPI stages, save.
+- **`razerless-gui`**: settings window. Sidebar with your devices and profiles, live
+  preview on the devices, a keyboard map to paint per-key colours, DPI stages, save.
 - **`razerctl`**: one-shot command line, for testing and scripting.
 - **`razerless`**: tray app. Applies a profile at start-up, re-applies when a device is
   plugged back in, when the mouse wakes, or after the PC resumes from sleep. Shows the mouse
@@ -102,17 +102,23 @@ Things most likely to need adjusting, in order:
 
 ## Settings window
 
+![Keyboard page](docs/screenshot-keyboard.png)
+![Mouse page](docs/screenshot-mouse.png)
+
 Run `razerless-gui.exe`, or *Settings…* from the tray menu.
 
-- One tab each for the keyboard, mouse and dock, plus one for the tray app's own settings.
-- Every setting has a tick box. Ticked = this profile sets it; unticked = left as it is.
-- **Live preview** (on by default) sends each change to the device as you make it. Nothing
-  is stored until you press **Save**; **Revert** goes back to the saved file.
-- Custom keyboard lighting: pick a brush colour, click or drag over keys to paint,
-  right-click a key to reset it. The three rows under the keys are the underglow.
-- Profiles: switch, copy as new, delete, mark as start-up profile. **Use in tray** tells
-  the running tray app to switch to the profile you are looking at.
-- The tray app notices saved changes by itself within a few seconds.
+- **Sidebar**: your three devices (with connection state and mouse battery), your profiles
+  (the start-up one is marked), *New profile* (starts as a copy of the current one), and the
+  tray app's own settings.
+- **Device pages**: settings grouped in cards. Each setting has a switch: on = this profile
+  sets it, off = left as it is on the device.
+- **Live preview** (top right, on by default) sends each change to the device as you make it.
+  Nothing is stored until you press **Save changes** in the bar that appears at the bottom;
+  **Reset** goes back to the saved file.
+- **Per-key lighting**: choose *Per-key*, pick a brush colour, click or drag over keys,
+  right-click a key to reset it. The strip under the keys is the underglow.
+- **Use in tray now** switches the running tray app to the profile you are editing. The tray
+  app also notices saved changes by itself within a few seconds.
 
 Saving rewrites the config file, so comments you added by hand are lost.
 
@@ -129,8 +135,16 @@ reported as notifications and the previous settings are kept. The log is
 `razerless.log` in the same folder.
 
 Tray menu: battery level, settings window, profile switcher (remembered across restarts), re-apply, reload,
-edit config, start with Windows, quit. The icon colour shows the battery: green > 50 %,
-amber > 15 %, red below that, blue while charging, grey when the mouse is asleep or absent.
+edit config, start with Windows, quit.
+
+![Tray icon at 32 px and 16 px](docs/tray-icons.png)
+
+The tray icon **is** the mouse battery: the percentage in large digits on a tile coloured
+green (> 50 %), amber (> 15 %), red (below), blue while charging, grey with a dash when the
+mouse is asleep or absent. To keep it always visible on Windows 11: *Settings → Personalisation
+→ Taskbar → Other system tray icons* → switch **razerless** on (or drag it out of the `^`
+overflow onto the taskbar). Windows remembers this per executable path, so keep the .exe in
+the same place.
 
 Release builds have no console window. Run a debug build (`cargo run -p razerless`) to see
 the log in a terminal.
@@ -172,6 +186,9 @@ crates/razerless-gui  settings window (egui / eframe), own device thread
 `cargo test` runs the unit tests (no hardware needed).
 
 ## Licence
+
+The settings window bundles the Inter font (SIL Open Font License 1.1,
+`crates/razerless-gui/assets/Inter-LICENSE.txt`).
 
 GPL-2.0-or-later. The protocol details come from
 [OpenRazer](https://github.com/openrazer/openrazer) (GPL-2.0-or-later) and
